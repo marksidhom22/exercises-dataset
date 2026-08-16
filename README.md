@@ -78,7 +78,7 @@ Each exercise entry contains:
 
 ## 🖥️ Interactive Browser & Developer Setup
 
-This repository includes two ready-to-use HTML tools — no server required, just open in a browser.
+This repository includes two ready-to-use HTML tools. Browsing works as a static page; JSON-backed Workout Lists use the included local server.
 
 > **Note:** the browser displays each exercise's 180×180 thumbnail and animation GIF alongside its metadata and instructions.
 
@@ -89,6 +89,20 @@ A fully client-side exercise explorer with:
 - Filter by category, equipment, and target muscle
 - Infinite scroll grid
 - Click any card to see full details and instructions in English, Spanish, Italian, Turkish, Russian, Chinese, Hindi, Polish, Korean, or French
+
+### Run with JSON-backed Workout Lists
+
+Use the included dependency-free Python server instead of `python -m http.server`:
+
+```bash
+python server.py --host 127.0.0.1 --port 8000
+```
+
+Open `http://127.0.0.1:8000/`. Every successful list change is written atomically to `data/workout-lists.json`. Each list stores its own `exerciseIds` array, which represents the exercise-to-list relationships. Browser `localStorage` remains a cache and migration source, while the JSON file is loaded as the source of truth when it exists.
+
+The generated JSON file is ignored by Git because it contains personal user data. To store it elsewhere, pass `--data-file /path/to/workout-lists.json`. Opening `index.html` directly or using a static-only server still allows exercise browsing, but list changes require `server.py` to be saved.
+
+On Android with Termux, run the same command from the repository directory and keep Termux running while using `http://127.0.0.1:8000/`. Press `Ctrl+C` to stop the server.
 
 ### `setup.html` — Developer Setup Guide
 
@@ -106,10 +120,12 @@ A step-by-step guide for integrating the dataset into your own application:
 exercises-dataset/
 ├── data/
 │   ├── exercises.json        # Full dataset — 1,324 exercise records (JSON array)
-│   └── exercises.schema.json # JSON Schema (2020-12) describing every record
+│   ├── exercises.schema.json # JSON Schema (2020-12) describing every record
+│   └── workout-lists.json    # Runtime user lists (generated and Git-ignored)
 ├── images/                  # 1,324 × 180×180 thumbnails  (© Gym visual)
 ├── videos/                  # 1,324 × 180×180 animation GIFs  (© Gym visual)
-├── index.html               # Interactive exercise browser (client-side, no server needed)
+├── index.html               # Interactive exercise browser
+├── server.py                # Local server + workout-list persistence API
 ├── setup.html               # Developer setup guide (DB import + API integration)
 ├── NOTICE.md                # Media attribution & license terms
 └── README.md
@@ -121,6 +137,7 @@ exercises-dataset/
 - **`data/exercises.schema.json`** — A [JSON Schema](https://json-schema.org/) (Draft 2020-12) that formally describes every field, its type and constraints. Use it to validate the dataset or your own additions with any standard JSON Schema validator.
 - **`images/`, `videos/`** — 180×180 thumbnails and animation GIFs (© [Gym visual](https://gymvisual.com/), used with permission).
 - **`index.html`** — Standalone exercise browser. Open directly in any modern browser.
+- **`server.py`** — Local static server and same-origin API that validates and atomically writes Workout Lists to `data/workout-lists.json`.
 - **`setup.html`** — Developer guide for DB setup, API integration, and LLM-assisted backend generation.
 - **`LICENSE`, `NOTICE.md`** — MIT (code/data) + the Gym visual media terms.
 
