@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/hasaneyldrm/exercises-dataset/blob/main/data/exercises.schema.json",
   "title": "Exercises Dataset",
-  "description": "Schema for data/exercises.json — an array of fitness exercise records with multilingual instructions and media references.",
+  "description": "Schema for data/exercises.json — an array of fitness exercise records with English instructions and media references.",
   "type": "array",
   "items": {
     "$ref": "#/$defs/exercise"
@@ -10,43 +10,36 @@
   "$defs": {
     "languageMap": {
       "type": "object",
-      "description": "Instruction text keyed by ISO 639-1 language code.",
+      "description": "English instruction text keyed by the ISO 639-1 code en.",
       "properties": {
-        "en": { "type": "string" },
-        "es": { "type": "string" },
-        "it": { "type": "string" },
-        "tr": { "type": "string" },
-        "ru": { "type": "string" },
-        "zh": { "type": "string" },
-        "hi": { "type": "string" },
-        "pl": { "type": "string" },
-        "ko": { "type": "string" },
-        "fr": { "type": "string" }
+        "en": {
+          "type": "string"
+        }
       },
-      "required": ["en", "es", "it", "tr", "ru", "zh", "hi", "pl", "ko", "fr"],
-      "additionalProperties": { "type": "string" }
+      "required": [
+        "en"
+      ],
+      "additionalProperties": false
     },
     "languageStepsMap": {
       "type": "object",
-      "description": "Step-by-step instructions as an array of strings, keyed by ISO 639-1 language code.",
+      "description": "English step-by-step instructions keyed by the ISO 639-1 code en.",
       "properties": {
-        "en": { "$ref": "#/$defs/steps" },
-        "es": { "$ref": "#/$defs/steps" },
-        "it": { "$ref": "#/$defs/steps" },
-        "tr": { "$ref": "#/$defs/steps" },
-        "ru": { "$ref": "#/$defs/steps" },
-        "zh": { "$ref": "#/$defs/steps" },
-        "hi": { "$ref": "#/$defs/steps" },
-        "pl": { "$ref": "#/$defs/steps" },
-        "ko": { "$ref": "#/$defs/steps" },
-        "fr": { "$ref": "#/$defs/steps" }
+        "en": {
+          "$ref": "#/$defs/steps"
+        }
       },
-      "required": ["en", "es", "it", "tr", "ru", "zh", "hi", "pl", "ko", "fr"],
-      "additionalProperties": { "$ref": "#/$defs/steps" }
+      "required": [
+        "en"
+      ],
+      "additionalProperties": false
     },
     "steps": {
       "type": "array",
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     },
     "exercise": {
       "type": "object",
@@ -89,11 +82,11 @@
         },
         "instructions": {
           "$ref": "#/$defs/languageMap",
-          "description": "Full step-by-step instructions as a single string per language."
+          "description": "Full step-by-step instructions in English."
         },
         "instruction_steps": {
           "$ref": "#/$defs/languageStepsMap",
-          "description": "Same instructions split into an ordered array of steps per language."
+          "description": "English instructions split into an ordered array of steps."
         },
         "muscle_group": {
           "type": "string",
@@ -103,7 +96,10 @@
         "secondary_muscles": {
           "type": "array",
           "description": "Additional muscles involved.",
-          "items": { "type": "string", "minLength": 1 }
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
         },
         "target": {
           "type": "string",

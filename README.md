@@ -11,12 +11,12 @@
   <img src="videos/0334-DsgkuIt.gif" width="120" alt="dumbbell lateral raise" />
 </p>
 
-**A comprehensive, ready-to-use fitness exercise dataset with 1,324 exercises — each with an animation GIF, 180×180 thumbnail image, category, body-part, equipment, target and muscle-group data, and step-by-step instructions in 10 languages (English, Spanish, Italian, Turkish, Russian, Chinese, Hindi, Polish, Korean, French).**
+**A comprehensive, ready-to-use fitness exercise dataset with 1,324 exercises — each with an animation GIF, 180×180 thumbnail image, category, body-part, equipment, target and muscle-group data, and step-by-step instructions in English.**
 
 [![Exercises](https://img.shields.io/badge/Exercises-1324-blue?style=flat-square)](data/exercises.json)
 [![Animation GIFs](https://img.shields.io/badge/Animation%20GIFs-1324-brightgreen?style=flat-square)](videos/)
 [![Thumbnails](https://img.shields.io/badge/Thumbnails-1324-orange?style=flat-square)](images/)
-[![Languages](https://img.shields.io/badge/Languages-10-green?style=flat-square)](#-overview)
+[![Language](https://img.shields.io/badge/Language-English-green?style=flat-square)](#-overview)
 [![Mobile App](https://img.shields.io/badge/App-LogPress-111111?style=flat-square&logo=react)](https://github.com/hasaneyldrm/logpress-public)
 [![License](https://img.shields.io/badge/License-MIT%20%2B%20media%20terms-blue?style=flat-square)](LICENSE)
 
@@ -32,7 +32,7 @@
 
 - 1,324 exercises with category, body-part, equipment, target and muscle-group data
 - an animation GIF + 180×180 thumbnail for every exercise (media © [Gym visual](https://gymvisual.com/) — see [License](#-license--use))
-- step-by-step instructions in 10 languages (🇬🇧 English, 🇪🇸 Spanish, 🇮🇹 Italian, 🇹🇷 Turkish, 🇷🇺 Russian, 🇨🇳 Chinese, 🇮🇳 Hindi, 🇵🇱 Polish, 🇰🇷 Korean, 🇫🇷 French)
+- step-by-step instructions in English
 - the interactive browser (`index.html`) and developer setup guide (`setup.html`)
 
 ---
@@ -71,7 +71,7 @@ Each exercise entry contains:
 | Muscle Group | Supporting / synergist muscles |
 | Equipment | Equipment required (or `body weight` for bodyweight) |
 | Instructions | Step-by-step instructions for each exercise |
-| Available Languages | 🇬🇧 English · 🇪🇸 Spanish · 🇮🇹 Italian · 🇹🇷 Turkish · 🇷🇺 Russian · 🇨🇳 Chinese · 🇮🇳 Hindi · 🇵🇱 Polish · 🇰🇷 Korean · 🇫🇷 French |
+| Instruction Language | English |
 | Media | 180×180 thumbnail (`image`) + animation GIF (`gif_url`) per exercise — media © Gym visual, see [License](#-license--use) |
 
 ---
@@ -88,7 +88,7 @@ A fully client-side exercise explorer with:
 - Live search across all 1,324 exercises
 - Filter by category, equipment, and target muscle
 - Infinite scroll grid
-- Click any card to see full details and instructions in English, Spanish, Italian, Turkish, Russian, Chinese, Hindi, Polish, Korean, or French
+- Click any card to see full details and instructions in English
 
 ### `setup.html` — Developer Setup Guide
 
@@ -131,7 +131,7 @@ exercises-dataset/
 | Metric | Count |
 |---|---|
 | Total Exercises | **1,324** |
-| Instruction Languages | **10** |
+| Instruction Language | **English** |
 
 ### Exercises by Body Part
 
@@ -181,16 +181,7 @@ Each record in `data/exercises.json` follows this structure. A machine-readable 
 | `body_part` | `string` | Same as `category` — body part targeted |
 | `equipment` | `string` | Required equipment (e.g. `"dumbbell"`, `"body weight"`) |
 | `instructions.en` | `string` | Full step-by-step instructions in English |
-| `instructions.es` | `string` | Full step-by-step instructions in Spanish |
-| `instructions.it` | `string` | Full step-by-step instructions in Italian |
-| `instructions.tr` | `string` | Full step-by-step instructions in Turkish |
-| `instructions.ru` | `string` | Full step-by-step instructions in Russian |
-| `instructions.zh` | `string` | Full step-by-step instructions in Chinese |
-| `instructions.hi` | `string` | Full step-by-step instructions in Hindi |
-| `instructions.pl` | `string` | Full step-by-step instructions in Polish |
-| `instructions.ko` | `string` | Full step-by-step instructions in Korean |
-| `instructions.fr` | `string` | Full step-by-step instructions in French |
-| `instruction_steps.<lang>` | `array[string]` | Same instructions split into an ordered array of steps, per language (`en`, `es`, `it`, `tr`, `ru`, `zh`, `hi`, `pl`, `ko`, `fr`) |
+| `instruction_steps.en` | `array[string]` | English instructions split into an ordered array of steps |
 | `muscle_group` | `string` | Primary synergist muscle group |
 | `secondary_muscles` | `array[string]` | Additional muscles involved |
 | `target` | `string` | Primary target muscle (e.g. `"biceps"`, `"pectoralis major"`) |
@@ -210,16 +201,16 @@ Each record in `data/exercises.json` follows this structure. A machine-readable 
   "body_part": "waist",
   "equipment": "body weight",
   "instructions": {
-    "en": "Lie flat on your back with your knees bent and feet flat on the ground. Place your hands behind your head with your elbows pointing outwards. Engaging your abs, slowly lift your upper body off the ground, curling forward until your torso is at a 45-degree angle. Pause for a moment at the top, then slowly lower your upper body back down to the starting position. Repeat for the desired number of repetitions.",
-    "es": "Túmbate sobre tu espalda con las rodillas flexionadas y los pies apoyados en el suelo. ...",
-    "it": "Sdraiati sulla schiena con le ginocchia piegate e i piedi appoggiati a terra. ...",
-    "tr": "Sırt üstü yatın, dizlerinizi bükün ve ayaklarınızı yere düz koyun. ...",
-    "ru": "Лягте на спину, согните колени и поставьте ступни на землю. ...",
-    "zh": "平躺，膝盖弯曲，双脚平放在地上。...",
-    "hi": "अपने घुटनों को मोड़कर और पैरों को ज़मीन पर सपाट रखते हुए अपनी पीठ के बल लेट जाएँ।...",
-    "pl": "Połóż się płasko na plecach, ugnij kolana i oprzyj stopy płasko na pod ...",
-    "ko": "등을 바닥에 누워 무릎을 구부리고 발을 바닥에 붙입니다. ...",
-    "fr": "Allonge-toi sur le dos, les genoux fléchis et les pieds à plat au sol. ..."
+    "en": "Lie flat on your back with your knees bent and feet flat on the ground. Place your hands behind your head with your elbows pointing outwards. Engaging your abs, slowly lift your upper body off the ground, curling forward until your torso is at a 45-degree angle. Pause for a moment at the top, then slowly lower your upper body back down to the starting position. Repeat for the desired number of repetitions."
+  },
+  "instruction_steps": {
+    "en": [
+      "Lie flat on your back with your knees bent and feet flat on the ground.",
+      "Place your hands behind your head with your elbows pointing outwards.",
+      "Engaging your abs, slowly lift your upper body off the ground, curling forward until your torso is at a 45-degree angle.",
+      "Pause for a moment at the top, then slowly lower your upper body back down to the starting position.",
+      "Repeat for the desired number of repetitions."
+    ]
   },
   "muscle_group": "hip flexors",
   "secondary_muscles": ["hip flexors", "lower back"],
@@ -326,18 +317,9 @@ print(f"Bodyweight exercises: {len(bodyweight)}")
 categories = sorted({ex["category"] for ex in exercises})
 print("Categories:", categories)
 
-# Access multilingual instructions
+# Access English instructions
 ex = exercises[0]
 print(ex["instructions"]["en"])  # English
-print(ex["instructions"]["es"])  # Spanish
-print(ex["instructions"]["it"])  # Italian
-print(ex["instructions"]["tr"])  # Turkish
-print(ex["instructions"]["ru"])  # Russian
-print(ex["instructions"]["zh"])  # Chinese
-print(ex["instructions"]["hi"])  # Hindi
-print(ex["instructions"]["pl"])  # Polish
-print(ex["instructions"]["ko"])  # Korean
-print(ex["instructions"]["fr"])  # French
 ```
 
 ### Python — Load with Pandas
@@ -378,18 +360,9 @@ const byCategory = exercises.reduce((acc, ex) => {
   return acc;
 }, {});
 
-// Access multilingual instructions
+// Access English instructions
 const ex = exercises[0];
 console.log(ex.instructions.en); // English
-console.log(ex.instructions.es); // Spanish
-console.log(ex.instructions.it); // Italian
-console.log(ex.instructions.tr); // Turkish
-console.log(ex.instructions.ru); // Russian
-console.log(ex.instructions.zh); // Chinese
-console.log(ex.instructions.hi); // Hindi
-console.log(ex.instructions.pl); // Polish
-console.log(ex.instructions.ko); // Korean
-console.log(ex.instructions.fr); // French
 ```
 
 ### TypeScript — Type-safe Usage
@@ -403,27 +376,9 @@ interface Exercise {
   equipment: string;
   instructions: {
     en: string;
-    es: string;
-    it: string;
-    tr: string;
-    ru: string;
-    zh: string;
-    hi: string;
-    pl: string;
-    ko: string;
-    fr: string;
   };
   instruction_steps: {
     en: string[];
-    es: string[];
-    it: string[];
-    tr: string[];
-    ru: string[];
-    zh: string[];
-    hi: string[];
-    pl: string[];
-    ko: string[];
-    fr: string[];
   };
   muscle_group: string;
   secondary_muscles: string[];
@@ -446,7 +401,7 @@ console.log("First 6 exercises:", randomWorkout.map(e => e.name));
 
 ## 📄 License & Use
 
-This repository is a **developer setup wizard and structured exercise dataset** — exercise metadata, multilingual instruction translations, and 180×180 exercise media.
+This repository is a **developer setup wizard and structured exercise dataset** — exercise metadata, English instruction text, and 180×180 exercise media.
 
 - **Code, tooling, dataset structure, and instruction text** are released under the [MIT License](LICENSE).
 - **Exercise media (images & GIFs) is © [Gym visual](https://gymvisual.com/)** and redistributed here **with permission**, at 180×180 resolution — see [`NOTICE.md`](NOTICE.md) and the media exception in [`LICENSE`](LICENSE). Keep the `© Gym visual — https://gymvisual.com/` attribution intact. Reuse is governed by [Gym visual's Terms & Conditions](https://gymvisual.com/content/3-terms-and-conditions-of-use); obtain your own license there before reusing the media.
