@@ -773,6 +773,13 @@
     .modal-save-btn { flex: none; min-width: 110px; }
     .lists-view,
     .list-detail-view { padding: 24px 20px 40px; }
+    .view-heading-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
 
     .view-heading,
     .list-detail-heading {
@@ -1118,9 +1125,10 @@
       .view-heading,
       .list-detail-heading { align-items: flex-start; flex-direction: column; }
 
-      .view-heading .primary-btn,
+      .view-heading-actions,
       .list-detail-actions { width: 100%; }
 
+      .view-heading-actions > button,
       .list-detail-actions > button { flex: 1; }
       .quick-list-form { flex-direction: column; }
       .quick-list-form .primary-btn { width: 100%; }
@@ -1443,7 +1451,12 @@
           <h1 class="view-title">My Lists</h1>
           <p class="view-description">Create lists and organize exercises around your goals.</p>
         </div>
-        <button class="primary-btn" id="create-list-btn">+ Create List</button>
+        <div class="view-heading-actions">
+          <button class="secondary-btn" id="export-lists-btn" type="button">Export</button>
+          <button class="secondary-btn" id="import-lists-btn" type="button">Import</button>
+          <button class="primary-btn" id="create-list-btn" type="button">+ Create List</button>
+          <input id="import-lists-input" type="file" accept="application/json,.json" hidden />
+        </div>
       </div>
       <div class="lists-grid" id="lists-grid"></div>
     </section>
@@ -1628,6 +1641,8 @@
   // ── State ──────────────────────────────────────────
   const STORAGE_KEY = 'exerciseDB.workoutLists.v1';
   const STORAGE_VERSION = 1;
+  const WORKOUT_API = '/api/workouts';
+  const WORKOUT_REFRESH_INTERVAL_MS = 15000;
   const state = {
     exercises: [],
     exerciseById: new Map(),
@@ -1640,6 +1655,9 @@
       workoutList: 'all',
     },
     workoutLists: [],
+    workoutRevision: 0,
+    workoutSavePending: false,
+    workoutRefreshPromise: null,
     currentView: 'exercises',
     activeListId: null,
     activeSaveExerciseId: null,
@@ -1683,6 +1701,9 @@
   const workoutListFilter = document.getElementById('workout-list-filter');
   const listsGrid     = document.getElementById('lists-grid');
   const createListBtn = document.getElementById('create-list-btn');
+  const exportListsBtn = document.getElementById('export-lists-btn');
+  const importListsBtn = document.getElementById('import-lists-btn');
+  const importListsInput = document.getElementById('import-lists-input');
   const listExerciseGrid = document.getElementById('list-exercise-grid');
   const listDetailTitle = document.getElementById('list-detail-title');
   const listDetailCount = document.getElementById('list-detail-count');
@@ -1698,6 +1719,7 @@
   const quickListForm = document.getElementById('quick-list-form');
   const quickListName = document.getElementById('quick-list-name');
   const quickListError = document.getElementById('quick-list-error');
+  const quickListSubmit = quickListForm.querySelector('button[type="submit"]');
 
   const listEditorOverlay = document.getElementById('list-editor-overlay');
   const listEditorForm = document.getElementById('list-editor-form');
@@ -1769,26 +1791,176 @@
     }, []);
   }
 
-  function loadWorkoutLists() {
+  function normalizeWorkoutPayload(payload) {
+    const revision = Number.isInteger(payload && payload.revision) && payload.revision >= 0
+      ? payload.revision
+      : 0;
+    return {
+      version: STORAGE_VERSION,
+      revision,
+      lists: normalizeWorkoutLists(payload),
+    };
+  }
+
+  function loadCachedWorkoutPayload() {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (!raw) return [];
-      return normalizeWorkoutLists(JSON.parse(raw));
+      if (!raw) return normalizeWorkoutPayload({ version: STORAGE_VERSION, revision: 0, lists: [] });
+      return normalizeWorkoutPayload(JSON.parse(raw));
     } catch (error) {
-      setTimeout(() => showToast('Saved lists could not be loaded. Your exercise library is still available.', 'error'), 0);
-      return [];
+      console.warn('Saved workout-list cache could not be read.', error);
+      return normalizeWorkoutPayload({ version: STORAGE_VERSION, revision: 0, lists: [] });
     }
   }
 
-  function commitWorkoutLists(nextLists) {
-    const payload = { version: STORAGE_VERSION, lists: nextLists };
+  function cacheWorkoutPayload(payload) {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      state.workoutLists = nextLists;
+    } catch (error) {
+      console.warn('Workout lists were saved to the server but could not be cached in this browser.', error);
+    }
+  }
+
+  async function fetchWorkoutPayload() {
+    const response = await fetch(WORKOUT_API, {
+      cache: 'no-store',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      const error = new Error('Workout server returned ' + response.status + '.');
+      error.status = response.status;
+      throw error;
+    }
+    return normalizeWorkoutPayload(await response.json());
+  }
+
+  async function saveWorkoutListsToServer(nextLists, revision) {
+    const response = await fetch(WORKOUT_API, {
+      method: 'PUT',
+      cache: 'no-store',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        version: STORAGE_VERSION,
+        revision,
+        lists: nextLists,
+      }),
+    });
+    if (!response.ok) {
+      const error = new Error('Workout server returned ' + response.status + '.');
+      error.status = response.status;
+      throw error;
+    }
+    return normalizeWorkoutPayload(await response.json());
+  }
+
+  function applyWorkoutPayload(payload, { updateUI = false } = {}) {
+    state.workoutRevision = payload.revision;
+    state.workoutLists = payload.lists;
+    cacheWorkoutPayload(payload);
+
+    if (
+      state.filters.workoutList !== 'all' &&
+      state.filters.workoutList !== 'unassigned' &&
+      !getWorkoutList(state.filters.workoutList)
+    ) {
+      state.filters.workoutList = 'all';
+    }
+
+    const activeListWasRemoved = state.activeListId && !getWorkoutList(state.activeListId);
+    if (activeListWasRemoved) state.activeListId = null;
+
+    if (!updateUI) return;
+    if (activeListWasRemoved && state.currentView === 'list-detail') {
+      switchView('lists');
+    } else {
+      refreshWorkoutListUI({ refilter: true });
+    }
+    if (listPickerOverlay.classList.contains('open')) renderListPickerOptions();
+  }
+
+  async function loadWorkoutLists() {
+    const cachedPayload = loadCachedWorkoutPayload();
+
+    try {
+      let serverPayload = await fetchWorkoutPayload();
+
+      // Migrate an old browser-only list collection exactly once, while the
+      // server is still at its never-written revision.
+      if (
+        serverPayload.revision === 0 &&
+        serverPayload.lists.length === 0 &&
+        cachedPayload.lists.length > 0
+      ) {
+        try {
+          serverPayload = await saveWorkoutListsToServer(cachedPayload.lists, 0);
+          setTimeout(() => showToast('Existing workout lists were moved to shared server storage.'), 0);
+        } catch (error) {
+          if (error.status !== 409) throw error;
+          serverPayload = await fetchWorkoutPayload();
+        }
+      }
+
+      state.workoutRevision = serverPayload.revision;
+      cacheWorkoutPayload(serverPayload);
+      return serverPayload.lists;
+    } catch (error) {
+      console.error('Workout server could not be reached.', error);
+      state.workoutRevision = cachedPayload.revision;
+      setTimeout(() => showToast(
+        'Workout server unavailable. Cached lists are read-only until the server reconnects.',
+        'error'
+      ), 0);
+      return cachedPayload.lists;
+    }
+  }
+
+  async function refreshWorkoutListsFromServer({ notify = false } = {}) {
+    if (state.workoutRefreshPromise) return state.workoutRefreshPromise;
+
+    state.workoutRefreshPromise = (async () => {
+      try {
+        const payload = await fetchWorkoutPayload();
+        if (payload.revision === state.workoutRevision) return false;
+        applyWorkoutPayload(payload, { updateUI: true });
+        if (notify) showToast('Workout lists refreshed from the server.');
+        return true;
+      } catch (error) {
+        console.warn('Workout lists could not be refreshed.', error);
+        if (notify) showToast('Workout lists could not be refreshed from the server.', 'error');
+        return false;
+      }
+    })().finally(() => {
+      state.workoutRefreshPromise = null;
+    });
+
+    return state.workoutRefreshPromise;
+  }
+
+  async function commitWorkoutLists(nextLists) {
+    if (state.workoutSavePending) {
+      showToast('Please wait for the current workout change to finish saving.', 'error');
+      return false;
+    }
+
+    state.workoutSavePending = true;
+    try {
+      const savedPayload = await saveWorkoutListsToServer(nextLists, state.workoutRevision);
+      applyWorkoutPayload(savedPayload);
       return true;
     } catch (error) {
-      showToast('Changes could not be saved in this browser.', 'error');
+      if (error.status === 409) {
+        await refreshWorkoutListsFromServer();
+        showToast('Lists changed in another browser. The latest server version was loaded; please try again.', 'error');
+      } else {
+        console.error('Workout lists could not be saved.', error);
+        showToast('Workout changes could not be saved to the server.', 'error');
+      }
       return false;
+    } finally {
+      state.workoutSavePending = false;
     }
   }
 
@@ -1836,7 +2008,64 @@
       if (toast.isConnected) toast.remove();
     }, 3200);
   }
-  function createWorkoutList(name, initialExerciseId = null) {
+
+  function exportWorkoutLists() {
+    const payload = {
+      version: STORAGE_VERSION,
+      revision: state.workoutRevision,
+      lists: state.workoutLists,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'workout-lists-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    showToast('Workout-list backup downloaded.');
+  }
+
+  async function importWorkoutLists(file) {
+    if (!file) return;
+
+    try {
+      const rawPayload = JSON.parse(await file.text());
+      if (
+        !rawPayload ||
+        rawPayload.version !== STORAGE_VERSION ||
+        !Array.isArray(rawPayload.lists)
+      ) {
+        throw new Error('This is not a supported workout-list backup.');
+      }
+
+      const importedLists = normalizeWorkoutLists(rawPayload);
+      if (importedLists.length !== rawPayload.lists.length) {
+        throw new Error('The backup contains invalid or duplicate workout lists.');
+      }
+
+      if (
+        state.workoutLists.length > 0 &&
+        !window.confirm(
+          'Importing this backup will replace all workout lists currently stored on the server. Continue?'
+        )
+      ) {
+        return;
+      }
+
+      if (!await commitWorkoutLists(importedLists)) return;
+      refreshWorkoutListUI({ refilter: true });
+      showToast('Imported ' + importedLists.length + ' workout list' + (importedLists.length === 1 ? '.' : 's.'));
+    } catch (error) {
+      console.error('Workout-list backup could not be imported.', error);
+      showToast(error.message || 'Workout-list backup could not be imported.', 'error');
+    } finally {
+      importListsInput.value = '';
+    }
+  }
+
+  async function createWorkoutList(name, initialExerciseId = null) {
     const trimmed = String(name || '').trim();
     const error = validateListName(trimmed);
     if (error) return { list: null, error };
@@ -1850,14 +2079,14 @@
       updatedAt: now,
     };
 
-    if (!commitWorkoutLists([...state.workoutLists, list])) {
+    if (!await commitWorkoutLists([...state.workoutLists, list])) {
       return { list: null, error: 'The list could not be saved.' };
     }
     refreshWorkoutListUI();
     return { list, error: '' };
   }
 
-  function renameWorkoutList(listId, name) {
+  async function renameWorkoutList(listId, name) {
     const list = getWorkoutList(listId);
     if (!list) return { list: null, error: 'This list no longer exists.' };
 
@@ -1867,19 +2096,19 @@
 
     const updated = { ...list, name: trimmed, updatedAt: new Date().toISOString() };
     const nextLists = state.workoutLists.map(item => item.id === listId ? updated : item);
-    if (!commitWorkoutLists(nextLists)) {
+    if (!await commitWorkoutLists(nextLists)) {
       return { list: null, error: 'The list could not be renamed.' };
     }
     refreshWorkoutListUI();
     return { list: updated, error: '' };
   }
 
-  function deleteWorkoutList(listId) {
+  async function deleteWorkoutList(listId) {
     const list = getWorkoutList(listId);
     if (!list) return false;
 
     const nextLists = state.workoutLists.filter(item => item.id !== listId);
-    if (!commitWorkoutLists(nextLists)) return false;
+    if (!await commitWorkoutLists(nextLists)) return false;
 
     const filterWasDeleted = state.filters.workoutList === listId;
     if (filterWasDeleted) state.filters.workoutList = 'all';
@@ -1889,7 +2118,7 @@
     return true;
   }
 
-  function setExerciseMembership(listId, exerciseId, shouldInclude) {
+  async function setExerciseMembership(listId, exerciseId, shouldInclude) {
     const list = getWorkoutList(listId);
     if (!list || !state.exerciseById.has(exerciseId)) return false;
 
@@ -1902,7 +2131,7 @@
 
     const updated = { ...list, exerciseIds, updatedAt: new Date().toISOString() };
     const nextLists = state.workoutLists.map(item => item.id === listId ? updated : item);
-    if (!commitWorkoutLists(nextLists)) return false;
+    if (!await commitWorkoutLists(nextLists)) return false;
 
     const filterValue = state.filters.workoutList;
     refreshWorkoutListUI({ refilter: filterValue === 'unassigned' || filterValue === listId });
@@ -1947,10 +2176,10 @@
   }
 
   // ── Data Loading ───────────────────────────────────
-  function init() {
+  async function init() {
     state.exercises = EXERCISES;
     state.exerciseById = new Map(state.exercises.map(ex => [ex.id, ex]));
-    state.workoutLists = loadWorkoutLists();
+    state.workoutLists = await loadWorkoutLists();
 
     // Pre-compute search index per exercise
     state.exercises.forEach(ex => {
@@ -2714,7 +2943,7 @@
     if (gif && gif.dataset.src && !gif.src) gif.src = gif.dataset.src;
   }
 
-  function handleExerciseGridClick(event) {
+  async function handleExerciseGridClick(event) {
     const saveButton = event.target.closest('[data-action="save-to-list"]');
     if (saveButton) {
       openListPicker(saveButton.dataset.exerciseId, saveButton);
@@ -2725,7 +2954,14 @@
     if (removeButton) {
       const list = getWorkoutList(removeButton.dataset.listId);
       const exercise = state.exerciseById.get(removeButton.dataset.exerciseId);
-      if (setExerciseMembership(removeButton.dataset.listId, removeButton.dataset.exerciseId, false)) {
+      removeButton.disabled = true;
+      const changed = await setExerciseMembership(
+        removeButton.dataset.listId,
+        removeButton.dataset.exerciseId,
+        false
+      );
+      if (removeButton.isConnected) removeButton.disabled = false;
+      if (changed) {
         showToast((exercise ? exercise.name : 'Exercise') + ' removed from ' + (list ? list.name : 'the list') + '.');
       }
       return;
@@ -2748,6 +2984,11 @@
     });
 
     createListBtn.addEventListener('click', event => openListEditor(null, event.currentTarget));
+    exportListsBtn.addEventListener('click', exportWorkoutLists);
+    importListsBtn.addEventListener('click', () => importListsInput.click());
+    importListsInput.addEventListener('change', async () => {
+      await importWorkoutLists(importListsInput.files[0]);
+    });
 
     listsGrid.addEventListener('click', event => {
       const action = event.target.closest('[data-list-action]');
@@ -2778,13 +3019,13 @@
     });
 
     listExerciseGrid.addEventListener('mouseover', handleExerciseGridHover);
-    listExerciseGrid.addEventListener('click', event => {
+    listExerciseGrid.addEventListener('click', async event => {
       const browse = event.target.closest('[data-list-action="browse"]');
       if (browse) {
         switchView('exercises');
         return;
       }
-      handleExerciseGridClick(event);
+      await handleExerciseGridClick(event);
     });
 
     modalSaveBtn.addEventListener('click', event => {
@@ -2794,20 +3035,24 @@
     });
   }
   function wireDialogEvents() {
-    listPickerOptions.addEventListener('change', event => {
+    listPickerOptions.addEventListener('change', async event => {
       const checkbox = event.target.closest('input[data-list-id]');
       if (!checkbox || !state.activeSaveExerciseId) return;
 
       const list = getWorkoutList(checkbox.dataset.listId);
       const exercise = state.exerciseById.get(state.activeSaveExerciseId);
-      const changed = setExerciseMembership(
+      checkbox.disabled = true;
+      const changed = await setExerciseMembership(
         checkbox.dataset.listId,
         state.activeSaveExerciseId,
         checkbox.checked
       );
 
       if (!changed) {
-        checkbox.checked = !checkbox.checked;
+        if (checkbox.isConnected) {
+          checkbox.checked = !checkbox.checked;
+          checkbox.disabled = false;
+        }
         return;
       }
 
@@ -2819,10 +3064,13 @@
       renderListPickerOptions(checkbox.dataset.listId);
     });
 
-    quickListForm.addEventListener('submit', event => {
+    quickListForm.addEventListener('submit', async event => {
       event.preventDefault();
       if (!state.activeSaveExerciseId) return;
-      const result = createWorkoutList(quickListName.value, state.activeSaveExerciseId);
+
+      quickListSubmit.disabled = true;
+      const result = await createWorkoutList(quickListName.value, state.activeSaveExerciseId);
+      quickListSubmit.disabled = false;
       quickListError.textContent = result.error;
       if (!result.list) return;
 
@@ -2832,12 +3080,15 @@
     });
     quickListName.addEventListener('input', () => { quickListError.textContent = ''; });
 
-    listEditorForm.addEventListener('submit', event => {
+    listEditorForm.addEventListener('submit', async event => {
       event.preventDefault();
       const editingId = state.editorListId;
+
+      listEditorSubmit.disabled = true;
       const result = editingId
-        ? renameWorkoutList(editingId, listEditorName.value)
-        : createWorkoutList(listEditorName.value);
+        ? await renameWorkoutList(editingId, listEditorName.value)
+        : await createWorkoutList(listEditorName.value);
+      listEditorSubmit.disabled = false;
 
       listEditorError.textContent = result.error;
       if (!result.list) return;
@@ -2847,11 +3098,16 @@
     });
     listEditorName.addEventListener('input', () => { listEditorError.textContent = ''; });
 
-    deleteListConfirm.addEventListener('click', () => {
+    deleteListConfirm.addEventListener('click', async () => {
       const listId = state.pendingDeleteListId;
       const list = getWorkoutList(listId);
       const wasOpen = state.currentView === 'list-detail' && state.activeListId === listId;
-      if (!list || !deleteWorkoutList(listId)) return;
+      if (!list) return;
+
+      deleteListConfirm.disabled = true;
+      const deleted = await deleteWorkoutList(listId);
+      deleteListConfirm.disabled = false;
+      if (!deleted) return;
 
       if (wasOpen) switchView('lists');
       closeDeleteConfirmation();
@@ -2890,23 +3146,16 @@
     });
 
     window.addEventListener('storage', event => {
-      if (event.key !== STORAGE_KEY) return;
-      try {
-        const payload = event.newValue ? JSON.parse(event.newValue) : { version: STORAGE_VERSION, lists: [] };
-        state.workoutLists = normalizeWorkoutLists(payload);
-        if (
-          state.filters.workoutList !== 'all' &&
-          state.filters.workoutList !== 'unassigned' &&
-          !getWorkoutList(state.filters.workoutList)
-        ) {
-          state.filters.workoutList = 'all';
-        }
-        refreshWorkoutListUI({ refilter: true });
-        if (listPickerOverlay.classList.contains('open')) renderListPickerOptions();
-      } catch (error) {
-        showToast('Lists changed in another tab but could not be refreshed.', 'error');
-      }
+      if (event.key === STORAGE_KEY) void refreshWorkoutListsFromServer();
     });
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void refreshWorkoutListsFromServer();
+    });
+
+    window.setInterval(() => {
+      if (!document.hidden) void refreshWorkoutListsFromServer();
+    }, WORKOUT_REFRESH_INTERVAL_MS);
   }
 
 
@@ -2976,7 +3225,10 @@
 
 
   // ── Boot ───────────────────────────────────────────
-  init();
+  init().catch(error => {
+    console.error('Application failed to start.', error);
+    showToast('The exercise browser could not be started.', 'error');
+  });
 
   // ══════════════════════════════════════════════════
   // ── DB Setup ───────────────────────────────────────

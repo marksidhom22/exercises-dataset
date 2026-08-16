@@ -4,5 +4,9 @@ __pycache__/
 .venv/
 *.zip
 
+# Runtime workout-list data (keep the example file tracked)
+storage/workouts.json
+storage/*.tmp
+
 # Claude Code local settings (do not publish)
 .claude/

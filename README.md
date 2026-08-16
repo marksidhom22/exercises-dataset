@@ -42,6 +42,7 @@
 - [Data Source](#-data-source)
 - [Overview](#-overview)
 - [Interactive Browser & Developer Setup](#-interactive-browser--developer-setup)
+- [Shared Workout Lists & Home Server](#shared-workout-lists--home-server)
 - [File Structure](#-file-structure)
 - [Statistics](#-statistics)
 - [Data Schema](#-data-schema)
@@ -79,6 +80,7 @@ Each exercise entry contains:
 ## 🖥️ Interactive Browser & Developer Setup
 
 This repository includes two ready-to-use HTML tools — no server required, just open in a browser.
+> Shared-list note: browsing remains static, but creating and synchronizing workout lists requires `python server.py`.
 
 > **Note:** the browser displays each exercise's 180×180 thumbnail and animation GIF alongside its metadata and instructions.
 
@@ -89,6 +91,8 @@ A fully client-side exercise explorer with:
 - Filter by category, equipment, and target muscle
 - Infinite scroll grid
 - Click any card to see full details and instructions in English
+- Create, rename, delete, export, and import workout lists
+- Share lists between browsers through the included server
 
 ### `setup.html` — Developer Setup Guide
 
@@ -97,6 +101,32 @@ A step-by-step guide for integrating the dataset into your own application:
 1. **Database Setup** — `CREATE TABLE` SQL for SQL Server, PostgreSQL, MySQL, and SQLite. Generate a ready-to-run `.sql` file with all 1,324 INSERT statements, built entirely in your browser.
 2. **API Integration** — Copy-paste client code in **JavaScript, Python, C#, Java, PHP, Go, and cURL** showing how to call your backend API. Enter your base URL and all examples update live.
 3. **Ask Your LLM** — A structured prompt (choose your framework + database) that you can paste into ChatGPT, Claude, or Gemini to generate a complete, production-ready REST API in one shot. Supports Express.js, FastAPI, ASP.NET Core, Spring Boot, Laravel, and Gin.
+
+---
+
+## Shared Workout Lists & Home Server
+
+Workout lists are persisted centrally in `storage/workouts.json`. Browser storage is retained only as a cache and one-time migration source.
+
+Run locally on Windows:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe server.py
+```
+
+Run locally on Linux, macOS, or Raspberry Pi:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python server.py
+```
+
+Open `http://127.0.0.1:8000`. Other home-network devices can use the server computer's LAN IP address.
+
+See [Raspberry Pi home-server deployment](RASPBERRY_PI.md) for migration, automatic startup, backups, updates, and troubleshooting.
 
 ---
 
@@ -122,6 +152,8 @@ exercises-dataset/
 - **`images/`, `videos/`** — 180×180 thumbnails and animation GIFs (© [Gym visual](https://gymvisual.com/), used with permission).
 - **`index.html`** — Standalone exercise browser. Open directly in any modern browser.
 - **`setup.html`** — Developer guide for DB setup, API integration, and LLM-assisted backend generation.
+- **`server.py`** - Serves the browser and persists shared workout lists in an atomic JSON file.
+- **`RASPBERRY_PI.md`** - Raspberry Pi installation, migration, service, backup, and troubleshooting steps.
 - **`LICENSE`, `NOTICE.md`** — MIT (code/data) + the Gym visual media terms.
 
 ---
